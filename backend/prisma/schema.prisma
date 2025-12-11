@@ -1,0 +1,179 @@
+//generadores y datasource
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+//enums
+enum Role {
+  USER
+  ADMIN
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CREDIT_CARD
+  DEBIT_CARD
+  PAYPAL
+  CASH_ON_DELIVERY
+}
+
+enum Gender {
+  MEN
+  WOMEN
+  UNISEX
+}
+
+//models
+
+//usuario
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  name      String?
+  password  String
+  role      Role     @default(USER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now())
+
+  address   Address[]
+  cart      Cart?
+  orders    Order[]
+  reviews   Review[]
+  favorites Favorite[]
+}
+
+//Direccion
+model Address {
+  id         Int     @id @default(autoincrement())
+  user       User    @relation(fields: [userId], references: [id])
+  userId     Int
+  country    String
+  city       String
+  street     String
+  postalCode String?
+  phone      String
+  orders     Order[]
+}
+
+//Perfume
+model Perfume {
+  id          Int      @id @default(autoincrement())
+  name        String
+  brand       String
+  description String?
+  gender      Gender
+  price       Decimal  @db.Decimal(10, 2)
+  stock       Int
+  imageUrl    String?
+  createdAt   DateTime @default(now())
+
+  categories Category[]  @relation("PerfumeCategories")
+  notes      Note[]      @relation("PerfumeNotes")
+  reviews    Review[]
+  favorites  Favorite[]
+  orderItems OrderItem[]
+  cartItems  CartItem[]
+}
+
+//Categorias
+model Category {
+  id       Int       @id @default(autoincrement())
+  name     String
+  perfumes Perfume[] @relation("PerfumeCategories")
+}
+
+//notas olfativas
+model Note {
+  id       Int       @id @default(autoincrement())
+  type     String // Ej: "Salida", "Corazón", "Fondo"
+  note     String // Ej: "Bergamota"
+  perfumes Perfume[] @relation("PerfumeNotes")
+}
+
+//favoritos
+model Favorite {
+  id        Int     @id @default(autoincrement())
+  user      User    @relation(fields: [userId], references: [id])
+  userId    Int
+  perfume   Perfume @relation(fields: [perfumeId], references: [id])
+  perfumeId Int
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, perfumeId])
+}
+
+//carrito
+model Cart {
+  id        Int        @id @default(autoincrement())
+  user      User       @relation(fields: [userId], references: [id])
+  userId    Int        @unique
+  items     CartItem[]
+  updatedAt DateTime   @updatedAt
+}
+
+//item de carrito
+model CartItem {
+  id        Int     @id @default(autoincrement())
+  cart      Cart    @relation(fields: [cartId], references: [id])
+  cartId    Int
+  perfume   Perfume @relation(fields: [perfumeId], references: [id])
+  perfumeId Int
+  quantity  Int     @default(1)
+
+  @@unique([cartId, perfumeId])
+}
+
+//Orden
+model Order {
+  id            Int           @id @default(autoincrement())
+  user          User          @relation(fields: [userId], references: [id])
+  userId        Int
+  status        OrderStatus   @default(PENDING)
+  total         Decimal       @db.Decimal(10, 2)
+  paymentMethod PaymentMethod
+  createdAt     DateTime      @default(now())
+  shippedAt     DateTime?
+  deliveredAt   DateTime?
+
+  items     OrderItem[]
+  address   Address?    @relation(fields: [addressId], references: [id])
+  addressId Int?
+}
+
+//items de la orden
+model OrderItem {
+  id        Int     @id @default(autoincrement())
+  order     Order   @relation(fields: [orderId], references: [id])
+  orderId   Int
+  perfume   Perfume @relation(fields: [perfumeId], references: [id])
+  perfumeId Int
+  quantity  Int
+  price     Decimal @db.Decimal(10, 2)
+}
+
+//reseñas
+model Review {
+  id        Int      @id @default(autoincrement())
+  user      User     @relation(fields: [userId], references: [id])
+  userId    Int
+  perfume   Perfume  @relation(fields: [perfumeId], references: [id])
+  perfumeId Int
+  rating    Int // 1 a 5
+  comment   String?
+  createdAt DateTime @default(now())
+
+  @@unique([userId, perfumeId])
+}
